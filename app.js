@@ -103,7 +103,7 @@ function status(s){
  else if(s.includes('Two-hand shaping')){label='Two hands · Shape a snowball';hint='Pull your hands apart slowly to enlarge the snowball, then push both palms toward the camera.'}
  else if(s.includes('Snowball launched')){label='Magic released';hint='Bring both palms together again after a brief cooldown to create another snowball.'}
  else if(s.includes('Holding snowball')){label='Looking for both hands';hint='Your snowball is held briefly. Keep both hands visible and avoid overlapping them.'}
- else if(s.includes('Bring open palms together')){label='Both hands detected';hint='Bring your open palms together to form a snowball, then slowly pull them apart.'}
+ else if(s.includes('Bring open palms together')){label='Both hands detected';hint='Face your palms toward each other with a small gap, then slowly pull them apart. Keep both hands in view.'}
  else if(s.includes('extended')){label='Hand detected';hint='Extend at least three fingers to create snow. Close your hand to stop.'}
  else if(mode==='demo'){label='Mouse demo';hint='Move inside the canvas to create snow. Hold down or leave the canvas to stop. Two-hand magic needs a camera.'}
  else if(s.includes('Camera off')){label='Camera off';hint='Restart the camera or try the mouse demo.'}
@@ -136,7 +136,10 @@ $('reset').onclick=()=>{
 canvas.onpointermove=e=>{if(mode!=='demo')return;const r=canvas.getBoundingClientRect();point={x:(e.clientX-r.left)/w,y:(e.clientY-r.top)/h};open=e.buttons===0};
 canvas.onpointerdown=()=>{if(mode==='demo')endGesture()};canvas.onpointerup=()=>{if(mode==='demo')open=true};canvas.onpointerleave=()=>{if(mode==='demo')endGesture()};
 const MODEL_VERSION='0.4.1675469240';
-const MODEL_SOURCES=[new URL('./vendor/hands/',document.baseURI).href];
+const LOCAL_MODEL_BASE=new URL('./vendor/hands/',document.baseURI).href;
+const CDN_MODEL_BASE=`https://cdn.jsdelivr.net/npm/@mediapipe/hands@${MODEL_VERSION}/`;
+// Use the faster asset host on GitHub Pages, retaining local files as fallback.
+const MODEL_SOURCES=location.hostname.endsWith('.github.io')?[CDN_MODEL_BASE,LOCAL_MODEL_BASE]:[LOCAL_MODEL_BASE];
 let modelBase=MODEL_SOURCES[0];
 function withTimeout(promise,ms,message){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error(message)),ms);Promise.resolve(promise).then(value=>{clearTimeout(timer);resolve(value)},error=>{clearTimeout(timer);reject(error)})})}
 async function loadLibrary(){
@@ -154,13 +157,15 @@ async function initializeModel(token){
  let lastError;
  for(const base of [modelBase,...MODEL_SOURCES.filter(s=>s!==modelBase)]){
   if(token!==session)return;
-  loading('Preparing hand tracking','Loading the local model while camera permission is requested.');
+  const remote=base===CDN_MODEL_BASE;
+  loading('Preparing hand tracking',remote?'Loading the lightweight model from the asset CDN.':'Loading tracking files from this site.');
   const instance=new Hands({locateFile:f=>new URL(f,base).href});
   instance.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:.65,minTrackingConfidence:.65});
-  try{await withTimeout(instance.initialize(),60000,'Local model initialization exceeded 60 seconds');if(token!==session){instance.close().catch(()=>{});return}return instance}
-  catch(error){lastError=error;instance.close().catch(()=>{});console.warn('Model initialization failed',base,error)}
+  const slowNotice=setTimeout(()=>{if(token===session)loading('Still downloading tracking files','The model download is slow. Keep this tab open, or enter without a gesture and try the mouse demo.');},15000);
+  try{await withTimeout(instance.initialize(),remote?30000:120000,'Model download timed out. Check your connection or try the mouse demo.');if(token!==session){instance.close().catch(()=>{});return}return instance}
+  catch(error){lastError=error;instance.close().catch(()=>{});console.warn('Model initialization failed',base,error)}finally{clearTimeout(slowNotice)}
  }
- throw new Error('Local model could not initialize: '+lastError.message+'. Open via localhost and include the complete vendor/hands folder, or try the mouse demo.');
+ throw new Error('Tracking model could not initialize: '+lastError.message+'. Check the connection and the deployed vendor/hands folder, or try the mouse demo.');
 }
 $('start').onclick=async()=>{stop();const token=session;let pendingModel=null;$('start').disabled=true;$('gate-start').disabled=true;$('error-actions').hidden=true;loading('Allow your camera to awaken the snow','Allow camera access in the browser prompt.');status('Preparing camera and tracking model…');try{
  await checkLocalAssets();if(token!==session)return;

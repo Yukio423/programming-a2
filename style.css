@@ -58,3 +58,10 @@ body:not(.immersive) .feedback #state-label{color:#c5e1f3}body:not(.immersive) .
 
 /* Preserve the complete camera image without stretching or cropping. */
 #video,#gate-video{object-fit:contain;object-position:center center}
+
+/* Inward-facing hand silhouettes for the two-hand shaping demonstration. */
+.demo-two .facing-palm{width:32px;height:62px;filter:none;color:#e7f5ff;position:relative}
+.facing-palm svg{width:100%;height:100%;display:block}
+.demo-two .left-palm svg{transform:perspective(120px) rotateY(-58deg)}
+.demo-two .right-palm svg{transform:scaleX(-1) perspective(120px) rotateY(-58deg)}
+.demo-two{gap:28px}
